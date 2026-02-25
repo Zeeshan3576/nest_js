@@ -28,7 +28,7 @@ export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
   @Get()
-  findAll(@Query('category') category?: string | string[]): Product[] {
+  findAll(@Query('category') category?: string | string[]): Promise<Product[]> {
     if (Array.isArray(category)) {
       throw new BadRequestException('category must be a single string value');
     }
@@ -37,12 +37,12 @@ export class ProductsController {
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number): Product {
+  findOne(@Param('id', ParseIntPipe) id: number): Promise<Product> {
     return this.productsService.findOne(id);
   }
 
   @Post()
-  create(@Body() body: unknown): Product {
+  create(@Body() body: unknown): Promise<Product> {
     const createProductDto: CreateProductDto = validateCreateProductDto(body);
     return this.productsService.create(createProductDto);
   }
@@ -51,14 +51,14 @@ export class ProductsController {
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() body: unknown,
-  ): Product {
+  ): Promise<Product> {
     const updateProductDto: UpdateProductDto = validateUpdateProductDto(body);
     return this.productsService.update(id, updateProductDto);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  remove(@Param('id', ParseIntPipe) id: number): void {
-    this.productsService.remove(id);
+  async remove(@Param('id', ParseIntPipe) id: number): Promise<void> {
+    await this.productsService.remove(id);
   }
 }

@@ -3,66 +3,66 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { Product } from './entities/product.entity';
 
 @Injectable()
 export class ProductsService {
-  private products: Product[] = [];
-  private nextId = 1;
+  constructor(
+    @InjectRepository(Product)
+    private readonly productsRepository: Repository<Product>,
+  ) {}
 
-  findAll(category?: string): Product[] {
+  findAll(category?: string): Promise<Product[]> {
     if (category === undefined) {
-      return this.products;
+      return this.productsRepository.find();
     }
 
-    const normalizedCategory = category.trim().toLowerCase();
-    if (!normalizedCategory) {
+    const trimmedCategory = category.trim();
+    if (!trimmedCategory) {
       throw new BadRequestException('category query parameter cannot be empty');
     }
 
-    return this.products.filter(
-      (product) => product.category.trim().toLowerCase() === normalizedCategory,
-    );
+    return this.productsRepository.findBy({ category: trimmedCategory });
   }
 
-  findOne(id: number): Product {
-    const product = this.products.find((item) => item.id === id);
+  async findOne(id: number): Promise<Product> {
+    const product = await this.productsRepository.findOneBy({ id });
 
     if (!product) {
-      throw new NotFoundException(`Product with id ${id} not found`);
+      throw new NotFoundException(`Product #${id} not found`);
     }
 
     return product;
   }
 
-  create(dto: CreateProductDto): Product {
-    const product: Product = {
-      id: this.nextId++,
-      name: dto.name,
-      price: dto.price,
-      category: dto.category,
-      inStock: dto.inStock,
-    };
-
-    this.products.push(product);
-    return product;
+  create(dto: CreateProductDto): Promise<Product> {
+    const product = this.productsRepository.create({
+      ...dto,
+      category: dto.category.trim(),
+    });
+    return this.productsRepository.save(product);
   }
 
-  update(id: number, dto: UpdateProductDto): Product {
-    const product = this.findOne(id);
-    Object.assign(product, dto);
-    return product;
-  }
-
-  remove(id: number): void {
-    const index = this.products.findIndex((item) => item.id === id);
-
-    if (index === -1) {
-      throw new NotFoundException(`Product with id ${id} not found`);
+  async update(id: number, dto: UpdateProductDto): Promise<Product> {
+    const product = await this.productsRepository.preload({
+      id,
+      ...dto,
+      ...(dto.category && { category: dto.category.trim() }),
+    });
+    if (!product) {
+      throw new NotFoundException(`Product #${id} not found`);
     }
+    return this.productsRepository.save(product);
+  }
 
-    this.products.splice(index, 1);
+  async remove(id: number): Promise<void> {
+    const result = await this.productsRepository.delete(id);
+    if (!result.affected) {
+      throw new NotFoundException(`Product #${id} not found`);
+    }
   }
 }
