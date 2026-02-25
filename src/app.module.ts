@@ -3,8 +3,8 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { ProductsModule } from './products/products.module';
-import { Product } from './products/entities/product.entity';
+import { PostsModule } from './posts/posts.module';
+import { CategoriesModule } from './categories/categories.module';
 
 @Module({
   imports: [
@@ -12,7 +12,24 @@ import { Product } from './products/entities/product.entity';
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
-        const dbPortRaw = configService.get<string>('DB_PORT', '5432');
+        const dbHost = configService.get<string>('DB_HOST');
+        const dbPortRaw = configService.get<string>('DB_PORT');
+        const dbUsername = configService.get<string>('DB_USERNAME');
+        const dbPassword = configService.get<string>('DB_PASSWORD');
+        const dbDatabase = configService.get<string>('DB_DATABASE');
+
+        if (
+          !dbHost ||
+          !dbPortRaw ||
+          !dbUsername ||
+          !dbPassword ||
+          !dbDatabase
+        ) {
+          throw new Error(
+            'Database environment variables are not fully configured',
+          );
+        }
+
         const dbPort = Number.parseInt(dbPortRaw, 10);
         if (Number.isNaN(dbPort)) {
           throw new Error(`Invalid DB_PORT value: ${dbPortRaw}`);
@@ -20,18 +37,19 @@ import { Product } from './products/entities/product.entity';
 
         return {
           type: 'postgres' as const,
-          host: configService.get<string>('DB_HOST', 'localhost'),
+          host: dbHost,
           port: dbPort,
-          username: configService.get<string>('DB_USERNAME', 'postgres'),
-          password: configService.get<string>('DB_PASSWORD', 'postgres'),
-          database: configService.get<string>('DB_DATABASE', 'postgres'),
-          entities: [Product],
+          username: dbUsername,
+          password: dbPassword,
+          database: dbDatabase,
+          autoLoadEntities: true,
           synchronize:
-            configService.get<string>('DB_SYNCHRONIZE', 'true') === 'true',
+            configService.get<string>('DB_SYNCHRONIZE', 'false') === 'true',
         };
       },
     }),
-    ProductsModule,
+    PostsModule,
+    CategoriesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
